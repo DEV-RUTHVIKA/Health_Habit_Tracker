@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Health Habit Tracker</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #e0f2fe, #bae6fd);
+            color: #0f172a;
+            display: flex;
+        }
+
+        .side {
+            width: 20%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-size: 18px;
+            opacity: 0.8;
+            padding: 20px;
+            line-height: 2;
+        }
+
+        .left {
+            color: #0284c7;
+        }
+
+        .right {
+            color: #16a34a;
+        }
+
+        .container {
+            width: 60%;
+            text-align: center;
+            padding: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin: 20px 0;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        input {
+            padding: 10px;
+            margin: 5px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            width: 150px;
+        }
+
+        button {
+            padding: 10px 20px;
+            margin-top: 10px;
+            border: none;
+            border-radius: 10px;
+            background: #0284c7;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #0369a1;
+        }
+
+        #statusBox {
+            margin: 10px auto;
+            padding: 12px;
+            border-radius: 10px;
+            display: none;
+            font-weight: bold;
+            width: 60%;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- LEFT QUOTES -->
+    <div class="side left">
+        💪 Health is Wealth<br>
+        🌱 Small habits → Big change<br>
+        🔥 Discipline beats motivation<br>
+        🚶 Every step counts<br>
+    </div>
+
+    <!-- MAIN -->
+    <div class="container">
+
+        <h1>🏃 Health Habit Tracker</h1>
+
+        <div class="card">
+            <button id="connectBtn">🔗 Connect Wallet</button>
+            <p>Wallet: <span id="account">Not connected</span></p>
+        </div>
+
+        <div class="card">
+            <h2>Log Habit</h2>
+            <input id="steps" type="number" placeholder="Steps" value="8000"><br>
+            <input id="water" type="number" placeholder="Water" value="8"><br>
+            <input id="exercise" type="number" placeholder="Exercise" value="30"><br>
+            <button id="logBtn">Log Habit</button>
+        </div>
+
+        <div class="card">
+            <h2>Reward</h2>
+            <button id="claimBtn">Claim Reward</button>
+        </div>
+
+        <div id="statusBox"></div>
+        <div class="card">
+            <h2>📊 Weekly Progress</h2>
+
+            <div style="background:#e5e7eb; border-radius:10px; overflow:hidden; height:20px;">
+                <div id="progressBar" style="
+      height:100%;
+      width:0%;
+      background:#22c55e;
+      transition:0.4s;
+    "></div>
+            </div>
+
+            <p id="progressText" style="margin-top:10px;">0 / 5 good days</p>
+            <p id="progressMsg"></p>
+        </div>
+    </div>
+
+    <!-- RIGHT QUOTES -->
+    <div class="side right">
+        🧠 Habits shape your future<br>
+        🏆 Consistency is key<br>
+        ⚡ Push yourself daily<br>
+        🌟 Progress > Perfection<br>
+    </div>
+
+    <!-- Ethers -->
+    <script src="https://unpkg.com/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+
+    <!-- JS -->
+    <script>
+        const CONTRACT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+
+        const CONTRACT_ABI = [
+            "function logHabit(bytes32,bool)",
+            "function claimReward()",
+            "function getGoodDaysInLastWeek(address) view returns (uint8)"
+        ];
+
+        let signer, contract;
+
+        function showStatus(message, type) {
+            const box = document.getElementById("statusBox");
+            box.style.display = "block";
+            box.innerText = message;
+
+            if (type === "success") box.style.background = "light-green";
+            else if (type === "error") box.style.background = "#fee2e2";
+            else box.style.background = "#dbeafe";
+        }
+
+        async function connectWallet() {
+            const provider = new ethers.providers.Web3Provider(window.ethereum);
+            await provider.send("eth_requestAccounts", []);
+            signer = provider.getSigner();
+
+            const account = await signer.getAddress();
+            document.getElementById("account").innerText = account;
+
+            contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+
+            showStatus("✅ Wallet connected!", "success");
+            await updateProgress();
+        }
+
+
+        async function logHabit() {
+            if (!contract) return showStatus("Connect wallet first", "error");
+
+            const steps = document.getElementById("steps").value;
+            const water = document.getElementById("water").value;
+            const exercise = document.getElementById("exercise").value;
+
+            const isGood = steps >= 5000 && water >= 6 && exercise >= 20;
+
+            if (!isGood) return showStatus("❌ Improve your habits!", "error");
+
+            try {
+                showStatus("⏳ Confirm in MetaMask...", "info");
+
+                const hash = ethers.utils.id(`${steps}-${water}-${exercise}`);
+                const tx = await contract.logHabit(hash, isGood);
+                await tx.wait();
+                await updateProgress();
+
+                showStatus("🔥 Habit logged successfully!", "success");
+
+            } catch (err) {
+                console.error(err);
+
+                if (err.reason) {
+                    showStatus(`❌ ${err.reason}`, "error");
+                } else if (err.data?.message) {
+                    showStatus(`❌ ${err.data.message}`, "error");
+                } else {
+                    showStatus("❌ Transaction failed. Check console.", "error");
+                }
+            }
+        }
+
+
+        async function claimReward() {
+            if (!contract) {
+                showStatus("⚠️ Please connect your wallet first.", "error");
+                return;
+            }
+
+            try {
+                const account = await signer.getAddress();
+                const goodDays = await contract.getGoodDaysInLastWeek(account);
+
+                if (goodDays < 5) {
+                    showStatus(
+                        `⚠️ You need at least 5 good days to claim reward.\nCurrently: ${goodDays} day(s). Keep going 💪`,
+                        "error"
+                    );
+                    return;
+                }
+
+                showStatus("⏳ Claiming your reward...", "info");
+
+                const tx = await contract.claimReward();
+                await tx.wait();
+
+
+                showStatus("🎉 Reward claimed successfully! Keep up the great habits!", "success");
+
+            } catch (err) {
+                console.error(err);
+                showStatus("❌ Transaction failed. Please try again.", "error");
+            }
+        }
+
+
+        document.getElementById("connectBtn").onclick = connectWallet;
+        document.getElementById("logBtn").onclick = logHabit;
+        document.getElementById("claimBtn").onclick = claimReward;
+
+        async function updateProgress() {
+            if (!contract) return;
+
+            const account = await signer.getAddress();
+            const goodDays = await contract.getGoodDaysInLastWeek(account);
+
+            const percent = (goodDays / 5) * 100;
+
+            document.getElementById("progressBar").style.width = percent + "%";
+            document.getElementById("progressText").innerText =
+                `${goodDays} / 5 good days`;
+
+            // Motivational messages
+            let msg = "";
+            if (goodDays === 0) msg = "🚀 Start your journey today!";
+            else if (goodDays < 3) msg = "💪 Good start, keep going!";
+            else if (goodDays < 5) msg = "🔥 Almost there, don’t stop!";
+            else msg = "🎉 Amazing! You earned your reward!";
+
+            document.getElementById("progressMsg").innerText = msg;
+        }
+    </script>
+
+</body>
+
+</html>

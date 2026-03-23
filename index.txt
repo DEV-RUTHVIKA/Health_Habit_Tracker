@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Health Habit Tracker</title>
+</head>
+
+<body>
+    <h1>Health Habit Tracker</h1>
+
+    <button id="connectBtn">Connect Wallet</button>
+    <p>Wallet: <span id="account"></span></p>
+
+    <hr />
+
+    <h2>Log Habit</h2>
+    <label>Steps: <input id="steps" type="number" value="8000" /></label><br /><br />
+    <label>Water: <input id="water" type="number" value="8" /></label><br /><br />
+    <label>Exercise: <input id="exercise" type="number" value="30" /></label><br /><br />
+    <button id="logBtn">Log Habit</button>
+
+    <hr />
+
+    <h2>Reward</h2>
+    <button id="claimBtn">Claim Reward</button>
+    <p id="rewardStatus"></p>
+
+    <script src="https://unpkg.com/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+
+    <script>
+        const CONTRACT_ADDRESS = "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+
+        const CONTRACT_ABI = [
+            "function logHabit(bytes32 _dataHash, bool _isGood)",
+            "function claimReward()",
+            "function getGoodDaysInLastWeek(address user) view returns (uint8)"
+        ];
+
+        let signer;
+        let contract;
+
+        async function connectWallet() {
+            if (typeof window.ethereum === "undefined") {
+                alert("MetaMask not detected. Please install MetaMask.");
+                return;
+            }
+
+            const provider = new ethers.providers.Web3Provider(window.ethereum);
+            await provider.send("eth_requestAccounts", []);
+            signer = provider.getSigner();
+
+            const account = await signer.getAddress();
+            document.getElementById("account").innerText = account;
+
+            contract = new ethers.Contract(CONTRACT_ADDRESS, CONTRACT_ABI, signer);
+        }
+
+        async function logHabit() {
+            const steps = document.getElementById("steps").value;
+            const water = document.getElementById("water").value;
+            const exercise = document.getElementById("exercise").value;
+
+            const data = `${steps}-${water}-${exercise}`;
+            const hash = ethers.utils.id(data);
+
+            const isGood = steps >= 5000 && water >= 6 && exercise >= 20;
+
+            const tx = await contract.logHabit(hash, isGood);
+            await tx.wait();
+
+            alert("Habit logged!");
+        }
+
+        async function claimReward() {
+            const tx = await contract.claimReward();
+            await tx.wait();
+
+            alert("Reward claimed!");
+        }
+
+        document.getElementById("connectBtn").onclick = connectWallet;
+        document.getElementById("logBtn").onclick = logHabit;
+        document.getElementById("claimBtn").onclick = claimReward;
+    </script>
+</body>
+
+</html>
